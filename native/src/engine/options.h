@@ -30,6 +30,7 @@ struct Options {
   std::filesystem::path video_vae_decode = vae_int8_file;
   std::filesystem::path image_vae = "auto";
   std::filesystem::path audio_vae = "minimax_h3_audio_vae_fp32.safetensors";
+  std::filesystem::path conditioning;
   std::filesystem::path tokenizer;
   std::filesystem::path act_scales;
   std::filesystem::path hessians;

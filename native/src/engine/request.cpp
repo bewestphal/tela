@@ -1,4 +1,5 @@
 #include "engine/request.h"
+#include "engine/stages.h"
 
 #include "core/parse.h"
 #include "core/safetensors.h"
@@ -140,6 +141,18 @@ std::vector<float> stack(const std::vector<std::vector<float>>& noises) {
   return out;
 }
 
+}
+
+Prompt read_conditioning(const std::filesystem::path& file) {
+  Reader reader(file);
+  const auto rows = reader.shape0("states");
+  if (rows <= 0) throw std::runtime_error("conditioning: empty states");
+  Prompt prompt;
+  prompt.states = reader.take<__nv_bfloat16>("states", Dtype::bf16, {rows, model::text_dim});
+  prompt.tags = reader.take<std::uint8_t>("tags", Dtype::u8, {rows});
+  if (std::ranges::any_of(prompt.tags, [](auto tag) { return tag > 1; }))
+    throw std::runtime_error("conditioning: tags must be 0 (vision) or 1 (text)");
+  return prompt;
 }
 
 model::Request read_request(const std::filesystem::path& file) {

@@ -34,7 +34,7 @@ class Cache {
   };
 
   Result refresh(const h3_inputs& inputs, const Geometry& geometry, bool is_bypass = false,
-                 const KeyframeInputs* keyframes = nullptr);
+                 const KeyframeInputs* keyframes = nullptr, Prompt* supplied = nullptr);
 
  private:
   enum Piece { prompt, sheet, guide, sound, keyframes, piece_count };

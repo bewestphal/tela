@@ -344,6 +344,7 @@ inline void parse_media_fields(const JsonReader& r, RenderJob& job) {
       throw std::runtime_error("'audio' must be forced, generate, or none, got '" + *s + "'");
     job.audio = std::move(*s);
   }
+  r.fwd_str("conditioning", "a projected conditioning file", job.options);
   r.fwd_str("ref_mask", "a path string", job.options);
   r.fwd_str("first_frame", "a path string", job.options);
   r.fwd_str("last_frame", "a path string", job.options);

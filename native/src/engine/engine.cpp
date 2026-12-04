@@ -131,7 +131,7 @@ Options resolved(Options options) {
   }
   if (options.checkpoint.empty()) throw std::runtime_error("the checkpoint is not set (--checkpoint, or a preset that names it)");
   options.checkpoint = resolve(options.checkpoint, options.models, "diffusion_models");
-  options.text_encoder = resolve(options.text_encoder, options.models, "text_encoders");
+  if (options.text_encoder != "external") options.text_encoder = resolve(options.text_encoder, options.models, "text_encoders");
   options.video_vae = resolve(options.video_vae, options.models, "vae");
   options.video_vae_decode = resolve(options.video_vae_decode, options.models, "vae");
   if (options.image_vae == "auto") options.image_vae = find_default_image_vae(options.models);
@@ -299,7 +299,7 @@ std::string identity_of(const Options& o) {
 Codecs& ensure_codecs(h3_engine& e) {
   if (!e.codecs) {
     e.codecs = std::make_unique<Codecs>(CodecPaths{
-        .text_encoder = e.options.text_encoder, .video_vae = e.options.video_vae,
+        .text_encoder = e.options.text_encoder == "external" ? fs::path{} : e.options.text_encoder, .video_vae = e.options.video_vae,
         .video_vae_decode = e.options.video_vae_decode, .image_vae = e.options.image_vae,
         .audio_vae = e.options.audio_vae, .tokenizer = e.options.tokenizer, .models = e.options.models,
         .is_vae_encode_int8 = e.options.is_vae_encode_int8, .is_vae_decode_int4 = e.options.is_vae_decode_int4,
@@ -582,7 +582,16 @@ ConditioningResult encode_conditioning(h3_engine& e, RenderState& s, Codecs& cod
   e.active_gazes = (cond.gazes && e.options.codec_opsd.is_vlm_drop) ? &*cond.gazes : nullptr;
   e.active_keyframes = s.keyframes.empty() ? nullptr : &s.keyframes;
   e.active_prompt_frames = s.wplan.is_windowed() ? window_pixel_frames(s.wplan.window_t) : 0;
-  const Cache::Result encoded = e.cache.refresh(s.eff, s.geometry, !e.options.is_cache, e.active_keyframes);
+  std::optional<Prompt> supplied;
+  if (!e.options.conditioning.empty()) {
+    if (s.eff.cfg_scale > 1 || s.wplan.is_windowed() || cond.is_pcrg || (cond.has_guide && e.options.codec_opsd.is_enabled && e.options.codec_opsd.is_vlm_drop))
+      throw std::runtime_error("external conditioning requires single-window positive conditioning without VLM pruning");
+    supplied = read_conditioning(e.options.conditioning);
+  } else if (e.options.text_encoder == "external") {
+    throw std::runtime_error("external text encoder requires a conditioning file");
+  }
+  const Cache::Result encoded = e.cache.refresh(s.eff, s.geometry, !e.options.is_cache, e.active_keyframes,
+                                                supplied ? &*supplied : nullptr);
   out.encode_ms = since_ms(mark), out.is_cache_hit = encoded.is_hit;
   if (s.relay.fn) { s.relay.base.encode_ms = out.encode_ms; s.relay.emit(H3_STAGE_ENCODE_DONE, out.encode_ms); }
   s.prompt_ms = encoded.prompt_ms, s.sheet_ms = encoded.sheet_ms, s.guide_ms = encoded.guide_ms, s.sound_ms = encoded.sound_ms,

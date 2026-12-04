@@ -140,7 +140,7 @@ struct Codecs::Impl {
 
   explicit Impl(const CodecPaths& p)
       : paths(p),
-        tokenizer_dir(find_tokenizer(p)),
+        tokenizer_dir(p.text_encoder.empty() ? fs::path{} : find_tokenizer(p)),
         vram_budget(p.vram_budget.value_or(parse::default_vram_budget_bytes())),
         is_preload_codecs(p.is_preload_codecs.value_or(parse::default_preload_codecs())) {
     if (can_keep_resident()) preload_all();
@@ -311,7 +311,7 @@ struct Codecs::Impl {
   }
 
   void preload_all() {
-    ensure_text();
+    if (!paths.text_encoder.empty()) ensure_text();
     ensure_video_enc();
     ensure_video_dec();
     ensure_audio();
@@ -359,7 +359,7 @@ void set_encode_overlap(bool active) {
 }
 
 Codecs::Codecs(const CodecPaths& paths) {
-  check_codec_file(paths.text_encoder, "text encoder");
+  if (!paths.text_encoder.empty()) check_codec_file(paths.text_encoder, "text encoder");
   check_codec_file(paths.video_vae, "video VAE encoder");
   check_codec_file(paths.video_vae_decode, "video VAE decoder");
   if (!paths.image_vae.empty()) check_codec_file(paths.image_vae, "image VAE");

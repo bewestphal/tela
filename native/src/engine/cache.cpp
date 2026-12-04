@@ -262,7 +262,7 @@ std::array<double, Cache::piece_count> Cache::load_or_encode_pieces(
   return piece_ms;
 }
 
-Cache::Result Cache::refresh(const h3_inputs& in, const Geometry& g, bool is_bypass, const KeyframeInputs* kf) {
+Cache::Result Cache::refresh(const h3_inputs& in, const Geometry& g, bool is_bypass, const KeyframeInputs* kf, Prompt* supplied) {
   const std::vector<h3_picture> pics = input_sheets(in);
   if (!in.prompt) throw std::runtime_error("cache: the prompt is required");
   if (g.guide_frames > 0 && !in.guide) throw std::runtime_error("cache: guide pixels are NULL with positive guide_frames");
@@ -280,6 +280,12 @@ Cache::Result Cache::refresh(const h3_inputs& in, const Geometry& g, bool is_byp
   if (!is_bypass) {
     wanted = compute_piece_digests(in, g, pics, kf);
     for (int p = 0; p < piece_count; ++p) cached[p] = keys_[p] && *keys_[p] == wanted[p];
+  }
+
+  if (supplied) {
+    encoded_.prompt = std::move(*supplied);
+    keys_[prompt].reset();
+    cached[prompt] = true;
   }
 
   const bool has_sheets = !pics.empty();
@@ -301,11 +307,11 @@ Cache::Result Cache::refresh(const h3_inputs& in, const Geometry& g, bool is_byp
 
   const std::array<const char*, piece_count> names = {"prompt", "sheet", "guide", "sound", "keyframes"};
   std::string line;
-  bool is_hit = true;
+  bool is_hit = !supplied;
   for (int piece = 0; piece < piece_count; ++piece) {
     is_hit = is_hit && cached[piece];
     if (piece == keyframes && !has_keyframes) continue;
-    line += std::string(line.empty() ? "" : " ") + names[piece] + "=" + (cached[piece] ? "hit" : "miss");
+    line += std::string(line.empty() ? "" : " ") + names[piece] + "=" + (supplied && piece == prompt ? "external" : cached[piece] ? "hit" : "miss");
   }
   if (run_overlap) line += " overlap=on";
   log("cache", line);

@@ -6,6 +6,8 @@
 
 namespace h3::engine {
 
+struct Prompt;
+Prompt read_conditioning(const std::filesystem::path& file);
 model::Request read_request(const std::filesystem::path& file);
 void write_request(const model::Request& request, const std::filesystem::path& file);
 

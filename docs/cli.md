@@ -248,6 +248,33 @@ tela render \
 
 ---
 
+## External H3 conditioning
+
+Start the server with `--text-encoder external` when another process owns the
+text encoder and its reference-prefix cache. For each render, pass
+`"conditioning": "/absolute/path/turn.safetensors"` in the request body
+(or `--conditioning <path>` to the CLI). Pass the same reference images in
+the same order to both processes. The producer must keep the file available
+through the synchronous response and use a distinct file for concurrent jobs.
+
+Export the positive H3 conditioning returned by the encoder after projection:
+
+```python
+import torch
+from safetensors.torch import save_file
+
+states, metadata = conditioning[0]
+save_file({
+    "states": states.squeeze(0).to(device="cpu", dtype=torch.bfloat16).contiguous(),
+    "tags": metadata["minimax_token_tags"].reshape(-1).to(device="cpu", dtype=torch.uint8).contiguous(),
+}, path)
+```
+
+Tela reads the BF16 `[tokens, 5120]` states and per-token vision/text tags on
+every request. Reference VAE caching remains active. This interface supports
+single-window positive conditioning. CFG with a negative branch, windowed
+prompts, and guide modes that change vision tokens require additional inputs.
+
 ## Persistent Server · `tela serve`
 
 `tela serve` keeps DiT weights, codecs, and the Qwen3-VL `<Picture 1..N>` KV prefix cache warm across requests with `0 MiB` VRAM drift over 10 renders. `POST /free` reclaims `12.69 GiB` on demand and restores in `473 ms`. Requests execute serially on the bound GPU and return synchronous JSON.

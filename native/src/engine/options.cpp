@@ -243,6 +243,7 @@ bool apply_model_option(Options& options, std::string_view key, std::string_view
     set_path(options.checkpoint, key, value);
     if (options.checkpoint != prev && !state.has_knots) options.pack.knots.clear();
   } else if (key == "models") set_path(options.models, key, value);
+  else if (key == "conditioning") set_path(options.conditioning, key, value);
   else if (key == "text-encoder") set_path(options.text_encoder, key, value);
   else if (key == "video-vae") set_path(options.video_vae, key, value);
   else if (key == "video-vae-decode") { set_path(options.video_vae_decode, key, value); options.is_vae_decode_int4 = false; }
