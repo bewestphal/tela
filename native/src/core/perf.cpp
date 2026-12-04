@@ -32,6 +32,7 @@ void State::reset() {
   text_evictions.store(0, std::memory_order_relaxed);
   heap_parks.store(0, std::memory_order_relaxed);
   heap_park_reason = nullptr;
+  spark_calls = 0;
   overlap_encode = false;
   std::lock_guard<std::mutex> lk(notes_mu);
   notes.clear();
@@ -65,11 +66,11 @@ void State::emit(int streamed_blocks, int total_blocks, double enc_ms, double di
   const int parks = heap_parks.load(std::memory_order_relaxed);
   write_stderr(std::format(
       "[tela:perf] qkv_chunk={} quant_norm={} attn_gate={} swiglu_quant={} mlp_gate={} cuda_graph={} "
-      "text_evictions={} heap_parks={} streamed_blocks={}/{} overlap_encode={} "
+      "text_evictions={} heap_parks={} streamed_blocks={}/{} overlap_encode={} spark_calls={} "
       "enc={:.2f}s dit={:.2f}s vae={:.2f}s total={:.2f}s",
       format_fusion(qkv_chunk), format_fusion(quant_norm), format_fusion(attn_gate),
       format_fusion(swiglu_quant), format_fusion(mlp_gate), cuda_graph_summary(), text_ev, parks, streamed_blocks,
-      total_blocks, overlap_encode ? "ON" : "OFF", enc_ms / 1000.0, dit_ms / 1000.0, vae_ms / 1000.0, total_ms / 1000.0));
+      total_blocks, overlap_encode ? "ON" : "OFF", spark_calls, enc_ms / 1000.0, dit_ms / 1000.0, vae_ms / 1000.0, total_ms / 1000.0));
 
   std::string warns;
   auto add_warn = [&](std::string_view item) {

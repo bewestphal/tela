@@ -68,6 +68,7 @@ struct State {
   std::atomic<int> text_evictions{0};
   std::atomic<int> heap_parks{0};
   const char* heap_park_reason = nullptr;
+  int spark_calls = 0;
   bool overlap_encode = false;
   mutable std::mutex notes_mu;
   std::unordered_map<std::string_view, std::pair<std::size_t, const char*>> notes;

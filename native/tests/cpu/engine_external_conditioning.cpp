@@ -1,12 +1,22 @@
 #include "check.h"
 #include "engine/cache.h"
 #include "engine/request.h"
+#include "engine/options.h"
+
+#include <array>
 #include "core/safetensors.h"
 
 using namespace h3;
 
 int main() {
   return check::run("engine_external_conditioning", [] {
+    const auto preset_dir = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "presets";
+    const std::string preset = "preset=" + (preset_dir / "pih3-4090-external.txt").string();
+    const auto options = engine::parse(std::array<std::string_view, 1>{preset});
+    check::require(options.text_encoder == "external" && options.steps == 2 &&
+                   options.attention.variant == plan::Variant::spark && options.attention.dense_layers == 2 &&
+                   options.attention.warmup == 0 && options.attention.topk == 0.2f, "unexpected 4090 preset");
+
     const auto path = check::scratch("external-conditioning.safetensors");
     std::vector<__nv_bfloat16> states(model::text_dim);
     std::uint8_t tag_value = 0;

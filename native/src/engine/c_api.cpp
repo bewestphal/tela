@@ -1,5 +1,7 @@
 #include "engine/engine_internal.h"
 
+#include <algorithm>
+#include <cstring>
 #include <exception>
 #include <stdexcept>
 #include <string>
@@ -50,6 +52,24 @@ int h3_render(h3_engine* engine, const h3_inputs* inputs, h3_outputs* outputs) {
   return guarded(engine->error, [&] {
     if (!inputs || !outputs) throw std::runtime_error("h3_render: inputs and outputs must not be NULL");
     h3::engine::detail::render(*engine, *inputs, *outputs);
+  });
+}
+
+int h3_render_conditioned(h3_engine* engine, const h3_inputs* inputs, const uint16_t* states,
+                          const uint8_t* tags, int rows, h3_outputs* outputs) {
+  if (!engine) return guarded(open_error, [] { throw std::runtime_error("h3_render_conditioned: no engine"); });
+  return guarded(engine->error, [&] {
+    if (!inputs || !outputs || !states || !tags || rows <= 0)
+      throw std::runtime_error("conditioned render needs inputs, outputs and nonempty states and tags");
+    if (inputs->request || !engine->options.conditioning.empty())
+      throw std::runtime_error("in-memory conditioning conflicts with a captured request or conditioning file");
+    if (std::any_of(tags, tags + rows, [](auto tag) { return tag > 1; }))
+      throw std::runtime_error("conditioning: tags must be 0 (vision) or 1 (text)");
+    h3::engine::Prompt prompt;
+    prompt.states.resize(std::size_t(rows) * h3::model::text_dim);
+    std::memcpy(static_cast<void*>(prompt.states.data()), states, prompt.states.size() * sizeof(*states));
+    prompt.tags.assign(tags, tags + rows);
+    h3::engine::detail::render(*engine, *inputs, *outputs, &prompt);
   });
 }
 

@@ -275,6 +275,28 @@ every request. Reference VAE caching remains active. This interface supports
 single-window positive conditioning. CFG with a negative branch, windowed
 prompts, and guide modes that change vision tokens require additional inputs.
 
+In a process that already owns the encoder, call `h3_render_conditioned` on
+a persistent engine opened with `text-encoder=external`. Supply contiguous
+CPU arrays of BF16 state bits and U8 tags plus the token count. The engine
+copies them during the call and returns the usual frame and audio buffers.
+The caller owns the input arrays throughout the call. This path avoids the
+server request and intermediate safetensors file.
+
+For two-step pi-H3, the following options retain dense attention in the first
+two DiT layers of each step and request 20% Spark routing in eligible layers:
+
+```text
+--spark on --spark-warmup 0 --spark-topk 0.2 --spark-dense-layers 2 --spark-min-rows 256
+```
+
+The shipped `presets/pih3-4090-external.txt` selects these options, the two-step
+DWD adapter, and a 16 GiB engine budget for sharing the card with the encoder.
+Pass `preset=/absolute/path/to/pih3-4090-external.txt` to `h3_open` along
+with `models=/absolute/path/to/models`.
+
+The kernel still enforces its supported sparse-row range. Check `spark_calls`
+in render telemetry to see how many sparse attention calls were dispatched.
+
 ## Persistent Server · `tela serve`
 
 `tela serve` keeps DiT weights, codecs, and the Qwen3-VL `<Picture 1..N>` KV prefix cache warm across requests with `0 MiB` VRAM drift over 10 renders. `POST /free` reclaims `12.69 GiB` on demand and restores in `473 ms`. Requests execute serially on the bound GPU and return synchronous JSON.

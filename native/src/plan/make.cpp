@@ -88,10 +88,10 @@ int resolve_qkv_chunk(const Settings& settings, int rows, std::size_t) {
 }
 
 bool is_dense_step(const Settings& settings, const Position& at) {
-  if (settings.variant == Variant::dense || at.step < warmup_steps(settings, at.steps) || at.layout->rows < settings.min_rows)
+  if (settings.variant == Variant::dense || at.block < settings.dense_layers || at.step < warmup_steps(settings, at.steps) || at.layout->rows < settings.min_rows)
     return true;
   if (!spark_rows_in_range(*at.layout)) {
-    if (at.block == 0 && at.step == warmup_steps(settings, at.steps)) log_spark_fallback(*at.layout);
+    if (at.block == settings.dense_layers && at.step == warmup_steps(settings, at.steps)) log_spark_fallback(*at.layout);
     return true;
   }
   return false;
@@ -314,6 +314,10 @@ bool set(Settings& settings, std::string_view key, std::string_view value) {
     const float v = number<float>(key, value, value);
     if (!(v >= 0.f && v <= 1.f)) fail(key, value, "must be in [0, 1]");
     settings.warmup = v;
+  } else if (k == "spark-dense-layers") {
+    const int v = number<int>(key, value, value);
+    if (v < 0 || v > model::block_count) fail(key, value, "between zero and the number of DiT blocks");
+    settings.dense_layers = v;
   } else if (k == "spark-min-rows") {
     const int v = number<int>(key, value, value);
     if (v < 0) fail(key, value, "must be 0 or more");

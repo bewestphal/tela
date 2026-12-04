@@ -42,7 +42,7 @@ namespace h3::engine::detail {
 
 h3_engine* open(const char* const* options, int count, h3_progress_fn fn, void* ctx);
 void set(h3_engine& e, const char* const* options, int count);
-void render(h3_engine& e, const h3_inputs& in, h3_outputs& out);
+void render(h3_engine& e, const h3_inputs& in, h3_outputs& out, Prompt* conditioning = nullptr);
 void free_vram(h3_engine& e);
 void quantize_checkpoint(const char* const* options, int count, const char* out_path,
                          h3_progress_fn fn, void* ctx);

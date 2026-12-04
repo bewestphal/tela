@@ -260,6 +260,7 @@ void run_qkv_chunked_attn(Model& model, const Block& block, const plan::Position
         sctx.query_perm = key_perm;
     }
     attn::chunked::spark_finish_and_run(sctx, b.attn, stream);
+    ++perf::state().spark_calls;
     if (rb_cache) rb_cache->wait_d2h(stream);
   }
   b.qkv_stats_valid[stat_slot] = true;
@@ -286,6 +287,7 @@ void run_full_attn(Model& model, const Block& block, const plan::Position& at, c
   const attn::Plan plan = plan::make(attention, at, rows, args, model.plan, b.plan_state, b.plan_scratch, stream);
   if (plan.keys != attn::Keys::all) args.path = precision.sparse;
   attn::attend(args, plan, stream);
+  if (plan.keys == attn::Keys::routed) ++perf::state().spark_calls;
   plan::finish(attention, at, plan, model.plan, b.plan_state, b.attn, stream);
 }
 
@@ -895,6 +897,7 @@ void run_refiner(Model& model, const __nv_bfloat16* states, int rows, __nv_bfloa
                             .path = model.profile.precision.dense, .workspace = ws.data, .workspace_bytes = ws.bytes,
                             .out = b.attn};
       attn::attend(args, plan, stream);
+  if (plan.keys == attn::Keys::routed) ++perf::state().spark_calls;
     }
     {
       auto s = oc.scope();

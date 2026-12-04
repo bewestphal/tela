@@ -26,6 +26,7 @@ struct Settings {
   Variant variant = Variant::dense;
   float warmup = 0.2f;
   int min_rows = 12288;
+  int dense_layers = 0;
   float topk = 0.2f;
   float tau = 1.f;
   StepCache step_cache = StepCache::off;

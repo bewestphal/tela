@@ -115,6 +115,9 @@ H3_API h3_engine* h3_open(const char* const* options, int count);
 // Replaces options; the engine reloads what a change needs (checkpoint, fold LoRAs, weight format) and only updates the rest.
 H3_API int h3_set(h3_engine* engine, const char* const* options, int count);
 H3_API int h3_render(h3_engine* engine, const h3_inputs* inputs, h3_outputs* outputs);
+// Positive external conditioning, contiguous CPU BF16 [rows,5120] and U8 [rows].
+H3_API int h3_render_conditioned(h3_engine* engine, const h3_inputs* inputs, const uint16_t* states,
+                                 const uint8_t* tags, int rows, h3_outputs* outputs);
 H3_API void h3_close(h3_engine* engine);
 // The last error of `engine`, or of this thread's last h3_open when NULL; "" when none.
 H3_API const char* h3_error(const h3_engine* engine);

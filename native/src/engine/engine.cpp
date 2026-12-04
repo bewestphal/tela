@@ -540,6 +540,7 @@ struct ProgressRelay {
 
 struct RenderState {
   h3_inputs eff{};
+  Prompt* conditioning = nullptr;
   PackSettings eff_pack;
   plan::Settings eff_attn;
   model::Request request;
@@ -583,15 +584,15 @@ ConditioningResult encode_conditioning(h3_engine& e, RenderState& s, Codecs& cod
   e.active_keyframes = s.keyframes.empty() ? nullptr : &s.keyframes;
   e.active_prompt_frames = s.wplan.is_windowed() ? window_pixel_frames(s.wplan.window_t) : 0;
   std::optional<Prompt> supplied;
-  if (!e.options.conditioning.empty()) {
+  if (s.conditioning || !e.options.conditioning.empty()) {
     if (s.eff.cfg_scale > 1 || s.wplan.is_windowed() || cond.is_pcrg || (cond.has_guide && e.options.codec_opsd.is_enabled && e.options.codec_opsd.is_vlm_drop))
       throw std::runtime_error("external conditioning requires single-window positive conditioning without VLM pruning");
-    supplied = read_conditioning(e.options.conditioning);
+    if (!s.conditioning) supplied = read_conditioning(e.options.conditioning);
   } else if (e.options.text_encoder == "external") {
     throw std::runtime_error("external text encoder requires a conditioning file");
   }
   const Cache::Result encoded = e.cache.refresh(s.eff, s.geometry, !e.options.is_cache, e.active_keyframes,
-                                                supplied ? &*supplied : nullptr);
+                                                supplied ? &*supplied : s.conditioning);
   out.encode_ms = since_ms(mark), out.is_cache_hit = encoded.is_hit;
   if (s.relay.fn) { s.relay.base.encode_ms = out.encode_ms; s.relay.emit(H3_STAGE_ENCODE_DONE, out.encode_ms); }
   s.prompt_ms = encoded.prompt_ms, s.sheet_ms = encoded.sheet_ms, s.guide_ms = encoded.guide_ms, s.sound_ms = encoded.sound_ms,
@@ -957,7 +958,7 @@ void set(h3_engine& e, const char* const* pairs, int count) {
   }
 }
 
-void render(h3_engine& e, const h3_inputs& in, h3_outputs& out) {
+void render(h3_engine& e, const h3_inputs& in, h3_outputs& out, Prompt* conditioning) {
   if (!e.is_ready) throw std::runtime_error("the engine has no weights loaded: the last h3_set failed, set valid options again");
   check_inputs(in);
   CUDA_CHECK(cudaSetDevice(e.options.device));
@@ -966,6 +967,7 @@ void render(h3_engine& e, const h3_inputs& in, h3_outputs& out) {
   perf::state().reset();
 
   RenderState s;
+  s.conditioning = conditioning;
   s.eff = in, s.eff_pack = e.options.pack, s.eff_attn = effective_attention(e.options);
   if (s.eff.frames == 0 && (e.model.weights.pdd_steps > 1 || !e.model.weights.has_audio)) s.eff.frames = 1;
   if (s.eff.cfg_scale <= 0.f && e.options.cfg_scale > 0.f) s.eff.cfg_scale = e.options.cfg_scale;

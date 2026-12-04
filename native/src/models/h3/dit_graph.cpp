@@ -177,8 +177,8 @@ GraphGate check_graph_gate(const Model& model, const Request& request, int step,
     return {false, "reuse_cache"};
   }
 
-  const plan::Position at0{.step = step, .steps = steps, .block = 0, .layout = &layout};
-  if (!plan::is_dense_step(attention, at0)) return {false, "spark_reblock"};
+  const plan::Position last_block{.step = step, .steps = steps, .block = block_count - 1, .layout = &layout};
+  if (!plan::is_dense_step(attention, last_block)) return {false, "spark_reblock"};
 
   const int ref_begin = layout.ref_video_begin;
   const int ref_end = std::min(layout.ref_video_end, layout.rows);
